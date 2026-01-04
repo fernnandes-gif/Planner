@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Planner Inteligente</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+body {
+  font-family: 'Poppins', sans-serif;
+  background: linear-gradient(135deg, #111827, #1f2933);
+  padding: 30px;
+}
+
+.planner {
+  max-width: 820px;
+  margin: auto;
+  background: #ffffff;
+  padding: 30px;
+  border-radius: 18px;
+}
+
+h1 { text-align: center; }
+
+.section { margin-top: 28px; }
+
+h2 { font-size: 16px; color: #374151; }
+
+.input-text, textarea {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  font-family: 'Poppins';
+}
+
+textarea { resize: none; height: 90px; }
+
+input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+
+/* Progresso */
+.progress {
+  height: 14px;
+  background: #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.bar {
+  height: 100%;
+  background: linear-gradient(90deg, #6366f1, #3b82f6);
+  width: 0%;
+}
+
+/* Checklist */
+.task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.task span { flex: 1; }
+.task.done span {
+  text-decoration: line-through;
+  color: #9ca3af;
+}
+.task button {
+  background: none;
+  border: none;
+  color: #ef4444;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+/* Hábitos */
+.habits {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.habit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Reflexão */
+.reflections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+/* Botões */
+button {
+  background: #6366f1;
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+button.secondary {
+  background: #374151;
+}
+
+.stats {
+  background: #f9fafb;
+  padding: 14px;
+  border-radius: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="planner">
+
+<h1>🗓 Planner Inteligente</h1>
+
+<input type="date" id="datePicker" class="input-text">
+
+<!-- Progresso -->
+<div class="section">
+<h2>📊 Progresso do Dia</h2>
+<div class="progress"><div class="bar" id="progressBar"></div></div>
+</div>
+
+<!-- Top 3 -->
+<div class="section">
+<h2>🎯 Top 3 Prioridades</h2>
+<input id="p1" class="input-text" placeholder="Prioridade 1">
+<input id="p2" class="input-text" placeholder="Prioridade 2" style="margin-top:6px">
+<input id="p3" class="input-text" placeholder="Prioridade 3" style="margin-top:6px">
+</div>
+
+<!-- Checklist -->
+<div class="section">
+<h2>✅ Checklist do Dia</h2>
+<input id="taskInput" class="input-text" placeholder="Nova tarefa">
+<button type="button" onclick="addTask()">Adicionar</button>
+<div id="tasks"></div>
+</div>
+
+<!-- Hábitos -->
+<div class="section">
+<h2>🏃 Hábitos Saudáveis</h2>
+<div class="habits">
+  <div class="habit"><input type="checkbox" data-habit="agua"> 💧 Beber água</div>
+  <div class="habit"><input type="checkbox" data-habit="treino"> 🏋️ Treino</div>
+  <div class="habit"><input type="checkbox" data-habit="leitura"> 📚 Leitura</div>
+  <div class="habit"><input type="checkbox" data-habit="sono"> 😴 Dormir bem</div>
+</div>
+</div>
+
+<!-- Reflexões -->
+<div class="section">
+<h2>🧠 Reflexão do Dia</h2>
+<div class="reflections">
+  <textarea id="good" placeholder="O que funcionou bem hoje?"></textarea>
+  <textarea id="improve" placeholder="O que pode melhorar amanhã?"></textarea>
+</div>
+</div>
+
+<!-- Estatísticas -->
+<div class="section stats">
+<h2>📈 Estatísticas Semanais</h2>
+<p id="statsText"></p>
+</div>
+
+<button type="button" class="secondary" onclick="savePDF()">Salvar em PDF</button>
+
+</div>
+
+<script>
+const datePicker = document.getElementById("datePicker");
+datePicker.value = new Date().toISOString().split("T")[0];
+datePicker.onchange = loadDay;
+
+function key(){ return "planner-"+datePicker.value; }
+
+function saveDay(){
+  const data = {
+    priorities:[p1.value,p2.value,p3.value],
+    tasks:[...document.querySelectorAll(".task")].map(t=>({
+      text:t.querySelector("span").innerText,
+      done:t.classList.contains("done")
+    })),
+    habits:[...document.querySelectorAll("[data-habit]")].map(h=>h.checked),
+    good:good.value,
+    improve:improve.value
+  };
+  localStorage.setItem(key(),JSON.stringify(data));
+}
+
+function loadDay(){
+  tasks.innerHTML="";
+  document.querySelectorAll("[data-habit]").forEach(h=>h.checked=false);
+  [p1,p2,p3].forEach(p=>p.value="");
+  good.value=""; improve.value="";
+
+  const data=JSON.parse(localStorage.getItem(key()));
+  if(!data) return;
+
+  [p1.value,p2.value,p3.value]=data.priorities;
+  data.tasks.forEach(t=>createTask(t.text,t.done));
+  document.querySelectorAll("[data-habit]").forEach((h,i)=>h.checked=data.habits[i]);
+  good.value=data.good;
+  improve.value=data.improve;
+  updateProgress(); updateStats();
+}
+
+function addTask(){
+  if(!taskInput.value) return;
+  createTask(taskInput.value,false);
+  taskInput.value="";
+}
+
+function createTask(text,done){
+  const div=document.createElement("div");
+  div.className="task"+(done?" done":"");
+
+  const c=document.createElement("input");
+  c.type="checkbox";
+  c.checked=done;
+  c.onchange=()=>{div.classList.toggle("done"); saveDay(); updateProgress();};
+
+  const s=document.createElement("span");
+  s.innerText=text;
+
+  const del=document.createElement("button");
+  del.type="button";
+  del.innerText="🗑";
+  del.onclick=()=>{div.remove(); saveDay(); updateProgress();};
+
+  div.append(c,s,del);
+  tasks.append(div);
+  saveDay(); updateProgress();
+}
+
+function updateProgress(){
+  const t=document.querySelectorAll(".task").length;
+  const d=document.querySelectorAll(".task.done").length;
+  progressBar.style.width = t ? d/t*100+"%" : "0%";
+}
+
+document.querySelectorAll("input,textarea").forEach(e=>{
+  e.onchange=()=>{saveDay(); updateStats();}
+});
+
+function updateStats(){
+  let completed=0;
+  for(let i=0;i<7;i++){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    const data=JSON.parse(localStorage.getItem("planner-"+d.toISOString().split("T")[0]));
+    if(data) completed+=data.tasks.filter(t=>t.done).length;
+  }
+  statsText.innerText=`Últimos 7 dias: ${completed} tarefas concluídas`;
+}
+
+function savePDF(){
+  window.print();
+}
+
+loadDay(); updateStats();
+</script>
+
+</body>
+</html>
